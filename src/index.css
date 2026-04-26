@@ -1,0 +1,17 @@
+:root {
+  --bg-primary: #0f1115;
+  --text-primary: #e5e7eb;
+  --accent: #8b5cf6;
+  --card-bg: #1f2229;
+  --border: #2d313a;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: system-ui, -apple-system, sans-serif;
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  line-height: 1.5;
+}
+#root { min-height: 100vh; display: flex; flex-direction: column; }
+main { flex: 1; padding: 2rem 1rem; max-width: 1280px; margin: 0 auto; width: 100%; }
