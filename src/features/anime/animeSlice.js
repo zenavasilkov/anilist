@@ -3,13 +3,13 @@ import { animeAPI } from '../../services/api';
 
 /**
  * Fetch top/popular anime for initial load
- * @param {Object} arg - Pagination and filter params
  */
 export const fetchTopAnime = createAsyncThunk(
     'anime/fetchTopAnime',
-    async ({ page = 1, limit = 20, filters = {} }, { rejectWithValue }) => {
+    async ({ page = 1, limit = 20, ...filters }, { rejectWithValue }) => {
         try {
-            const response = await animeAPI.getTopAnime(page, limit);
+            const response = await animeAPI.getTopAnime({ page, limit, ...filters });
+
             return {
                 data: response.data.data,
                 pagination: response.data.pagination,
@@ -23,13 +23,13 @@ export const fetchTopAnime = createAsyncThunk(
 
 /**
  * Search anime by title
- * @param {Object} arg - Search query and pagination
  */
 export const searchAnime = createAsyncThunk(
     'anime/searchAnime',
-    async ({ query, page = 1, limit = 20, filters = {} }, { rejectWithValue }) => {
+    async ({ query, page = 1, limit = 20, ...filters }, { rejectWithValue }) => {
         try {
-            const response = await animeAPI.searchAnime(query, page, limit);
+            const response = await animeAPI.searchAnime(query, { page, limit, ...filters });
+
             return {
                 data: response.data.data,
                 pagination: response.data.pagination,
@@ -44,17 +44,13 @@ export const searchAnime = createAsyncThunk(
 
 /**
  * Filter anime by genres, type, status, etc.
- * @param {Object} arg - Filter params
  */
 export const filterAnime = createAsyncThunk(
     'anime/filterAnime',
-    async ({ page = 1, limit = 20, filters = {} }, { rejectWithValue }) => {
+    async ({ page = 1, limit = 20, ...filters }, { rejectWithValue }) => {
         try {
-            const response = await animeAPI.filterAnime({
-                page,
-                limit,
-                ...filters,
-            });
+            const response = await animeAPI.filterAnime({ page, limit, ...filters });
+
             return {
                 data: response.data.data,
                 pagination: response.data.pagination,
@@ -68,7 +64,6 @@ export const filterAnime = createAsyncThunk(
 
 /**
  * Fetch single anime details by ID
- * @param {number|string} id - Anime ID
  */
 export const fetchAnimeById = createAsyncThunk(
     'anime/fetchAnimeById',
@@ -118,7 +113,6 @@ const saveWatchlistToStorage = (watchlist) => {
 };
 
 const initialState = {
-
     animeList: [],
     selectedAnime: null,
     genres: [],
@@ -137,8 +131,8 @@ const initialState = {
     searchQuery: '',
     filters: {
         genres: [],
-        type: 'all',
-        status: 'all',
+        type: '',
+        status: '',
         orderBy: 'popularity',
         sort: 'desc',
     },
@@ -148,6 +142,7 @@ const initialState = {
     isModalOpen: false,
 
     watchlist: loadWatchlistFromStorage(),
+    searchVersion: 0,
 };
 
 const animeSlice = createSlice({
@@ -162,38 +157,54 @@ const animeSlice = createSlice({
             state.searchQuery = '';
             state.animeList = [];
             state.pagination.currentPage = 1;
+            state.filters = { ...initialState.filters };
+            state.searchVersion += 1;
+        },
+
+        submitSearch: (state) => {
+            state.searchVersion += 1;
         },
 
         setFilters: (state, action) => {
             state.filters = { ...state.filters, ...action.payload };
-            state.pagination.currentPage = 1;
+            if (state.pagination) {
+                state.pagination.currentPage = 1;
+            }
         },
 
         resetFilters: (state) => {
-            state.filters = initialState.filters;
-            state.pagination.currentPage = 1;
+            state.filters = { ...initialState.filters };
+            if (state.pagination) {
+                state.pagination.currentPage = 1;
+            }
         },
 
         addGenreFilter: (state, action) => {
             if (!state.filters.genres.includes(action.payload)) {
                 state.filters.genres.push(action.payload);
-                state.pagination.currentPage = 1;
+                if (state.pagination) {
+                    state.pagination.currentPage = 1;
+                }
             }
         },
 
         removeGenreFilter: (state, action) => {
             state.filters.genres = state.filters.genres.filter(id => id !== action.payload);
-            state.pagination.currentPage = 1;
+            if (state.pagination) {
+                state.pagination.currentPage = 1;
+            }
         },
 
         nextPage: (state) => {
-            if (state.pagination.hasNextPage) {
+            if (state.pagination?.hasNextPage) {
                 state.pagination.currentPage += 1;
             }
         },
 
         resetPagination: (state) => {
-            state.pagination.currentPage = 1;
+            if (state.pagination) {
+                state.pagination.currentPage = 1;
+            }
         },
 
         openModal: (state, action) => {
@@ -241,7 +252,19 @@ const animeSlice = createSlice({
             } else {
                 state.animeList = [...state.animeList, ...action.payload.data];
             }
-            state.pagination = action.payload.pagination;
+
+            if (action.payload.pagination) {
+                state.pagination = {
+                    currentPage: action.payload.pagination.current_page || 1,
+                    lastVisiblePage: action.payload.pagination.last_visible_page || 1,
+                    hasNextPage: action.payload.pagination.has_next_page || false,
+                    items: action.payload.pagination.items || {
+                        count: 0,
+                        total: 0,
+                        perPage: 20,
+                    },
+                };
+            }
         });
 
         builder.addCase(fetchTopAnime.rejected, (state, action) => {
@@ -317,6 +340,7 @@ const animeSlice = createSlice({
 export const {
     setSearchQuery,
     clearSearch,
+    submitSearch,
     setFilters,
     resetFilters,
     addGenreFilter,

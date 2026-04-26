@@ -1,15 +1,17 @@
 import { Routes, Route } from 'react-router-dom';
 import MainLayout from './components/layout/MainLayout';
 import HomePage from './features/anime/HomePage';
+import WatchlistPage from "./features/anime/WatchListPage.jsx";
 
 function App() {
-  return (
-      <MainLayout>
+    return (
         <Routes>
-          <Route path="/" element={<HomePage />} />
+            <Route path="/" element={<MainLayout />}>
+                <Route index element={<HomePage />} />
+                <Route path="watchlist" element={<WatchlistPage />} />
+            </Route>
         </Routes>
-      </MainLayout>
-  );
+    );
 }
 
 export default App;
